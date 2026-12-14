@@ -8,6 +8,40 @@ const nb = (n) => n.toLocaleString('fr-BE');
 document.documentElement.classList.add('js');
 requestAnimationFrame(() => document.body.classList.add('pret'));
 
+/* Vidéo d'ambiance de l'accueil.
+   Jamais chargée si « réduire les animations » ou « économie de données » est demandé :
+   la photo d'accueil reste alors seule. Elle n'apparaît (en fondu) qu'une fois la lecture lancée,
+   et se met en pause quand l'accueil sort de l'écran. */
+const video = $('.accueil-video');
+const calme = matchMedia('(prefers-reduced-motion: reduce)');
+const economie = navigator.connection?.saveData === true;
+function arreterVideo() {
+  if (!video) return;
+  video.pause();
+  video.classList.remove('lit');
+}
+if (video && !calme.matches && !economie) {
+  const portrait = matchMedia('(max-width: 700px) and (orientation: portrait)').matches;
+  const base = portrait ? video.dataset.portrait : video.dataset.paysage;
+  for (const [ext, type] of [['webm', 'video/webm'], ['mp4', 'video/mp4']]) {
+    const source = document.createElement('source');
+    source.src = `${base}.${ext}`;
+    source.type = type;
+    video.append(source);
+  }
+  video.addEventListener('playing', () => video.classList.add('lit'));
+  video.load();
+  video.play().catch(() => {});
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([e]) => {
+      if (calme.matches) return;
+      if (e.isIntersecting) video.play().catch(() => {});
+      else video.pause();
+    }).observe(video);
+  }
+}
+calme.addEventListener?.('change', (e) => { if (e.matches) arreterVideo(); });
+
 /* Menu téléphone */
 const menuBouton = $('.menu-bouton');
 const menu = $('#menu');
